@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🕵️ 我的秘密基地</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="login-mask" class="login-mask">
+    <div class="login-box">
+      <h2>🔐 进入秘密基地</h2>
+      <input type="password" id="password-input" placeholder="输入访问密码（若未设置密码可直接留空进入）" />
+      <button id="login-btn">进入</button>
+      <p id="login-error" class="error-text"></p>
+    </div>
+  </div>
+
+  <div class="app" id="app" style="display:none;">
+    <header class="topbar">
+      <div class="title">🕵️ 我的秘密基地</div>
+      <div class="actions">
+        <button id="memory-btn" title="查看/添加长期记忆">🧠 记忆</button>
+        <button id="clear-btn" title="清空当前对话">🗑️ 清空对话</button>
+      </div>
+    </header>
+
+    <main id="chat-window" class="chat-window"></main>
+
+    <footer class="input-bar">
+      <label class="upload-btn" title="上传图片">
+        📷
+        <input type="file" id="image-input" accept="image/*" hidden />
+      </label>
+      <div id="image-preview-wrap" class="image-preview-wrap" style="display:none;">
+        <img id="image-preview" />
+        <span id="remove-image" title="移除图片">✕</span>
+      </div>
+      <textarea id="text-input" placeholder="输入消息，按 Enter 发送，Shift+Enter 换行..." rows="1"></textarea>
+      <button id="send-btn">发送</button>
+    </footer>
+  </div>
+
+  <!-- 记忆管理弹窗 -->
+  <div id="memory-modal" class="modal" style="display:none;">
+    <div class="modal-content">
+      <h3>🧠 长期记忆</h3>
+      <div id="memory-list" class="memory-list"></div>
+      <div class="memory-add">
+        <input id="memory-key" placeholder="记忆标签，如：称呼" />
+        <input id="memory-value" placeholder="记忆内容，如：小魏" />
+        <button id="memory-save-btn">保存</button>
+      </div>
+      <button id="memory-close-btn" class="close-btn">关闭</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

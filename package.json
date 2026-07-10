@@ -1,0 +1,19 @@
+{
+  "name": "secret-base",
+  "version": "1.0.0",
+  "description": "我的秘密基地 - 集成 AI 对话、看图、记忆的私人网站",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.6.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1",
+    "node-fetch": "^2.7.0"
+  }
+}
