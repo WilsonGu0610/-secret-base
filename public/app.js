@@ -65,6 +65,7 @@ tabButtons.forEach((btn) => {
       marketInited = true;
       renderTickerTape();
       renderAdvancedChart("NASDAQ:AAPL");
+      loadWatchlist();
     }
     if (btn.dataset.tab === "holdings" && !holdingsInited) {
       holdingsInited = true;
@@ -257,7 +258,7 @@ function renderTickerTape() {
       { proName: "BINANCE:BTCUSDT", title: "比特币" },
     ],
     showSymbolLogo: true,
-    colorTheme: "dark",
+    colorTheme: "light",
     isTransparent: true,
     displayMode: "adaptive",
     locale: "zh_CN",
@@ -290,7 +291,7 @@ function renderAdvancedChart(symbol) {
     symbol: symbol,
     interval: "D",
     timezone: "Asia/Shanghai",
-    theme: "dark",
+    theme: "light",
     style: "1",
     locale: "zh_CN",
     withdateranges: true,
@@ -301,14 +302,86 @@ function renderAdvancedChart(symbol) {
   container.appendChild(wrap);
 }
 
+let currentSymbol = "NASDAQ:AAPL";
+
 $("#symbol-go-btn").addEventListener("click", () => {
   const val = $("#symbol-input").value.trim();
   if (!val) return;
+  currentSymbol = val;
   renderAdvancedChart(val);
 });
 $("#symbol-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") $("#symbol-go-btn").click();
 });
+
+// ---------- 自选股 ----------
+const watchlistList = $("#watchlist-list");
+
+$("#watchlist-add-btn").addEventListener("click", async () => {
+  const val = ($("#symbol-input").value.trim()) || currentSymbol;
+  if (!val) return;
+  await fetch("/api/watchlist", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ symbol: val }),
+  });
+  loadWatchlist();
+});
+
+async function loadWatchlist() {
+  const res = await fetch("/api/watchlist", { headers: headers() });
+  const data = await res.json();
+  renderWatchlist(data.watchlist || []);
+}
+
+function renderWatchlist(items) {
+  watchlistList.innerHTML = "";
+  if (!items.length) {
+    watchlistList.innerHTML = '<div class="watchlist-empty">还没有自选股，试试在上方输入代码后点"⭐ 加入自选"</div>';
+    return;
+  }
+  items.forEach((it) => {
+    const card = document.createElement("div");
+    card.className = "watchlist-card";
+    card.innerHTML = `
+      <button class="w-delete" title="移除">✕</button>
+      <div class="w-symbol">${escapeHtml(it.symbol)}</div>
+      <div class="w-widget" id="w-widget-${it.id}"></div>
+    `;
+    card.querySelector(".w-delete").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      await fetch("/api/watchlist?id=" + it.id, { method: "DELETE", headers: headers() });
+      loadWatchlist();
+    });
+    card.addEventListener("click", () => {
+      currentSymbol = it.symbol;
+      $("#symbol-input").value = it.symbol;
+      renderAdvancedChart(it.symbol);
+    });
+    watchlistList.appendChild(card);
+    renderMiniQuote(`w-widget-${it.id}`, it.symbol);
+  });
+}
+
+function renderMiniQuote(containerId, symbol) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const wrap = document.createElement("div");
+  wrap.className = "tradingview-widget-container";
+  const script = document.createElement("script");
+  script.type = "text/javascript";
+  script.src = "https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js";
+  script.async = true;
+  script.innerHTML = JSON.stringify({
+    symbol: symbol,
+    colorTheme: "light",
+    isTransparent: true,
+    locale: "zh_CN",
+    width: "100%",
+  });
+  wrap.appendChild(script);
+  el.appendChild(wrap);
+}
 
 // ================= 持仓面板 =================
 const holdingsList = $("#holdings-list");

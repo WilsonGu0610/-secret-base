@@ -60,10 +60,17 @@
       <div class="market-toolbar">
         <input id="symbol-input" placeholder="输入股票代码，如 AAPL、TSLA、000001、HK:00700..." />
         <button id="symbol-go-btn">查看行情 🔎</button>
+        <button id="watchlist-add-btn" title="将当前代码加入自选股">⭐ 加入自选</button>
         <span class="market-hint">提示：TradingView 官方限制其网站无法被嵌入登录（安全策略），这里使用官方行情图表组件为你展示实时价格与走势，无需登录也能查看全球股票 / 加密货币 / 指数行情。</span>
       </div>
       <div id="tv-ticker-tape" class="tv-ticker-tape"></div>
-      <div id="tv-chart-container" class="tv-chart-container"></div>
+      <div class="market-body">
+        <aside class="watchlist-panel">
+          <h4>⭐ 我的自选股</h4>
+          <div id="watchlist-list" class="watchlist-list"></div>
+        </aside>
+        <div id="tv-chart-container" class="tv-chart-container"></div>
+      </div>
     </section>
 
     <!-- 持仓面板 -->

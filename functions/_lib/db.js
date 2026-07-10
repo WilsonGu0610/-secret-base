@@ -15,6 +15,11 @@ export async function ensureTables(db) {
       `CREATE TABLE IF NOT EXISTS holdings (id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT NOT NULL, name TEXT, quantity REAL NOT NULL DEFAULT 0, cost_price REAL, currency TEXT DEFAULT 'CNY', note TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`
     )
     .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS watchlist (id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT NOT NULL UNIQUE, name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`
+    )
+    .run();
 }
 
 export async function addMessage(db, conversationId, role, content, imageUrl = null) {
@@ -95,4 +100,26 @@ export async function deleteHolding(db, id) {
 
 export async function clearHoldings(db) {
   await db.prepare(`DELETE FROM holdings`).run();
+}
+
+// ---------- 自选股（Watchlist） ----------
+export async function addWatchlistItem(db, symbol, name = null) {
+  await db
+    .prepare(
+      `INSERT INTO watchlist (symbol, name) VALUES (?, ?)
+       ON CONFLICT(symbol) DO UPDATE SET name = excluded.name`
+    )
+    .bind(symbol, name)
+    .run();
+}
+
+export async function getWatchlist(db) {
+  const res = await db
+    .prepare(`SELECT id, symbol, name, created_at FROM watchlist ORDER BY id DESC`)
+    .all();
+  return res.results || [];
+}
+
+export async function deleteWatchlistItem(db, id) {
+  await db.prepare(`DELETE FROM watchlist WHERE id = ?`).bind(id).run();
 }
