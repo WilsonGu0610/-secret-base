@@ -1,19 +1,14 @@
 {
   "name": "secret-base",
   "version": "1.0.0",
-  "description": "我的秘密基地 - 集成 AI 对话、看图、记忆的私人网站",
-  "main": "server/index.js",
-  "type": "commonjs",
+  "description": "我的秘密基地 - 集成 AI 对话、看图、记忆的私人网站（Cloudflare Pages 版）",
+  "type": "module",
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "node server/index.js"
+    "dev": "wrangler pages dev public --d1=DB --local --port=8788",
+    "deploy": "wrangler pages deploy public",
+    "d1:create": "wrangler d1 create secret_base_db"
   },
-  "dependencies": {
-    "@libsql/client": "^0.6.0",
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.19.2",
-    "multer": "^1.4.5-lts.1",
-    "node-fetch": "^2.7.0"
+  "devDependencies": {
+    "wrangler": "^3.90.0"
   }
 }
