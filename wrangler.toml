@@ -5,4 +5,4 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "secret_base_db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "2be3ff4e-393b-4d24-b656-cf1eaaadfda8"
