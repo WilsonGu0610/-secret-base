@@ -7,11 +7,19 @@
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="bg-decor" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
   <div id="login-mask" class="login-mask">
     <div class="login-box">
-      <h2>🔐 进入秘密基地</h2>
+      <div class="login-emoji">🔐</div>
+      <h2>进入秘密基地</h2>
+      <p class="login-sub">只有知道密码的人才能进来</p>
       <input type="password" id="password-input" placeholder="输入访问密码（若未设置密码可直接留空进入）" />
-      <button id="login-btn">进入</button>
+      <button id="login-btn">进入基地 ✨</button>
       <p id="login-error" class="error-text"></p>
     </div>
   </div>
@@ -19,26 +27,80 @@
   <div class="app" id="app" style="display:none;">
     <header class="topbar">
       <div class="title">🕵️ 我的秘密基地</div>
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="chat">💬 聊天</button>
+        <button class="tab-btn" data-tab="market">📈 行情</button>
+        <button class="tab-btn" data-tab="holdings">💼 持仓</button>
+      </nav>
       <div class="actions">
         <button id="memory-btn" title="查看/添加长期记忆">🧠 记忆</button>
         <button id="clear-btn" title="清空当前对话">🗑️ 清空对话</button>
       </div>
     </header>
 
-    <main id="chat-window" class="chat-window"></main>
+    <!-- 聊天面板 -->
+    <section class="tab-panel active" id="panel-chat">
+      <main id="chat-window" class="chat-window"></main>
+      <footer class="input-bar">
+        <label class="upload-btn" title="上传图片">
+          📷
+          <input type="file" id="image-input" accept="image/*" hidden />
+        </label>
+        <div id="image-preview-wrap" class="image-preview-wrap" style="display:none;">
+          <img id="image-preview" />
+          <span id="remove-image" title="移除图片">✕</span>
+        </div>
+        <textarea id="text-input" placeholder="输入消息，按 Enter 发送，Shift+Enter 换行..." rows="1"></textarea>
+        <button id="send-btn">发送</button>
+      </footer>
+    </section>
 
-    <footer class="input-bar">
-      <label class="upload-btn" title="上传图片">
-        📷
-        <input type="file" id="image-input" accept="image/*" hidden />
-      </label>
-      <div id="image-preview-wrap" class="image-preview-wrap" style="display:none;">
-        <img id="image-preview" />
-        <span id="remove-image" title="移除图片">✕</span>
+    <!-- 行情面板（TradingView） -->
+    <section class="tab-panel" id="panel-market">
+      <div class="market-toolbar">
+        <input id="symbol-input" placeholder="输入股票代码，如 AAPL、TSLA、000001、HK:00700..." />
+        <button id="symbol-go-btn">查看行情 🔎</button>
+        <span class="market-hint">提示：TradingView 官方限制其网站无法被嵌入登录（安全策略），这里使用官方行情图表组件为你展示实时价格与走势，无需登录也能查看全球股票 / 加密货币 / 指数行情。</span>
       </div>
-      <textarea id="text-input" placeholder="输入消息，按 Enter 发送，Shift+Enter 换行..." rows="1"></textarea>
-      <button id="send-btn">发送</button>
-    </footer>
+      <div id="tv-ticker-tape" class="tv-ticker-tape"></div>
+      <div id="tv-chart-container" class="tv-chart-container"></div>
+    </section>
+
+    <!-- 持仓面板 -->
+    <section class="tab-panel" id="panel-holdings">
+      <div class="holdings-toolbar">
+        <label class="upload-btn upload-btn-lg" title="上传持仓截图，自动识别">
+          📷 导入持仓截图
+          <input type="file" id="holdings-image-input" accept="image/*" hidden />
+        </label>
+        <button id="holdings-manual-btn">➕ 手动添加</button>
+        <button id="holdings-clear-btn">🗑️ 清空持仓</button>
+      </div>
+      <div id="holdings-import-status" class="holdings-import-status" style="display:none;"></div>
+
+      <!-- 识别结果预览确认区 -->
+      <div id="holdings-preview" class="holdings-preview" style="display:none;">
+        <h4>📋 识别到以下持仓，请确认后保存：</h4>
+        <div id="holdings-preview-list" class="holdings-preview-list"></div>
+        <div class="holdings-preview-actions">
+          <button id="holdings-preview-save-btn">✅ 确认保存</button>
+          <button id="holdings-preview-cancel-btn">✖ 取消</button>
+        </div>
+      </div>
+
+      <!-- 手动添加表单 -->
+      <div id="holdings-manual-form" class="holdings-manual-form" style="display:none;">
+        <input id="manual-symbol" placeholder="代码，如 AAPL" />
+        <input id="manual-name" placeholder="名称（可选）" />
+        <input id="manual-quantity" type="number" placeholder="数量" />
+        <input id="manual-cost" type="number" placeholder="成本价（可选）" />
+        <input id="manual-currency" placeholder="货币，默认 CNY" />
+        <button id="manual-save-btn">保存</button>
+        <button id="manual-cancel-btn">取消</button>
+      </div>
+
+      <div id="holdings-list" class="holdings-list"></div>
+    </section>
   </div>
 
   <!-- 记忆管理弹窗 -->

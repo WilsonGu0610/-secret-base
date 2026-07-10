@@ -1,6 +1,7 @@
 const API_BASE = "";
 let sitePassword = localStorage.getItem("site_password") || "";
 let pendingImageDataUrl = null;
+let pendingHoldingsImageDataUrl = null;
 const CONVERSATION_ID = "default";
 
 const $ = (sel) => document.querySelector(sel);
@@ -22,6 +23,7 @@ async function tryEnter(password) {
   loginMask.style.display = "none";
   app.style.display = "flex";
   loadHistory();
+  initMarketWidgets();
 }
 
 $("#login-btn").addEventListener("click", () => {
@@ -41,6 +43,35 @@ function headers(extra = {}) {
     ...extra,
   };
 }
+
+// ---------- Tab 切换 ----------
+const tabButtons = document.querySelectorAll(".tab-btn");
+const tabPanels = {
+  chat: $("#panel-chat"),
+  market: $("#panel-market"),
+  holdings: $("#panel-holdings"),
+};
+let marketInited = false;
+let holdingsInited = false;
+
+tabButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    tabButtons.forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    Object.values(tabPanels).forEach((p) => p.classList.remove("active"));
+    tabPanels[btn.dataset.tab].classList.add("active");
+
+    if (btn.dataset.tab === "market" && !marketInited) {
+      marketInited = true;
+      renderTickerTape();
+      renderAdvancedChart("NASDAQ:AAPL");
+    }
+    if (btn.dataset.tab === "holdings" && !holdingsInited) {
+      holdingsInited = true;
+      loadHoldings();
+    }
+  });
+});
 
 // ---------- 聊天窗口 ----------
 const chatWindow = $("#chat-window");
@@ -128,7 +159,7 @@ textInput.addEventListener("input", () => {
   textInput.style.height = textInput.scrollHeight + "px";
 });
 
-// ---------- 图片上传 ----------
+// ---------- 图片上传（聊天） ----------
 imageInput.addEventListener("change", () => {
   const file = imageInput.files[0];
   if (!file) return;
@@ -196,3 +227,253 @@ async function refreshMemoryList() {
     list.innerHTML = '<div class="memory-item">暂无记忆条目</div>';
   }
 }
+
+// ================= 行情面板（TradingView 官方嵌入组件） =================
+// 说明：TradingView 官方出于安全策略，禁止其主站被 iframe 嵌入，
+// 因此无法直接在本站内登录你的 TradingView 账号。
+// 这里使用 TradingView 官方提供的可嵌入行情组件（Widget），
+// 无需登录即可查看全球股票/加密货币/指数的实时价格与走势图，效果与登录查看基本一致。
+
+function initMarketWidgets() {
+  // 仅预热，实际渲染在第一次切换到"行情"标签时进行，避免登录前浪费资源
+}
+
+function renderTickerTape() {
+  const container = $("#tv-ticker-tape");
+  container.innerHTML = "";
+  const script = document.createElement("script");
+  script.type = "text/javascript";
+  script.src = "https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js";
+  script.async = true;
+  script.innerHTML = JSON.stringify({
+    symbols: [
+      { proName: "FOREXCOM:SPXUSD", title: "标普500" },
+      { proName: "NASDAQ:NDX", title: "纳斯达克100" },
+      { proName: "NASDAQ:AAPL", title: "苹果" },
+      { proName: "NASDAQ:TSLA", title: "特斯拉" },
+      { proName: "NASDAQ:NVDA", title: "英伟达" },
+      { proName: "SSE:000001", title: "上证指数" },
+      { proName: "HKEX:700", title: "腾讯控股" },
+      { proName: "BINANCE:BTCUSDT", title: "比特币" },
+    ],
+    showSymbolLogo: true,
+    colorTheme: "dark",
+    isTransparent: true,
+    displayMode: "adaptive",
+    locale: "zh_CN",
+  });
+  const wrap = document.createElement("div");
+  wrap.className = "tradingview-widget-container";
+  wrap.appendChild(script);
+  container.appendChild(wrap);
+}
+
+function renderAdvancedChart(symbol) {
+  const container = $("#tv-chart-container");
+  container.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.className = "tradingview-widget-container";
+  wrap.style.height = "100%";
+  wrap.style.width = "100%";
+  const inner = document.createElement("div");
+  inner.className = "tradingview-widget-container__widget";
+  inner.style.height = "100%";
+  inner.style.width = "100%";
+  wrap.appendChild(inner);
+
+  const script = document.createElement("script");
+  script.type = "text/javascript";
+  script.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+  script.async = true;
+  script.innerHTML = JSON.stringify({
+    autosize: true,
+    symbol: symbol,
+    interval: "D",
+    timezone: "Asia/Shanghai",
+    theme: "dark",
+    style: "1",
+    locale: "zh_CN",
+    withdateranges: true,
+    allow_symbol_change: true,
+    support_host: "https://www.tradingview.com",
+  });
+  wrap.appendChild(script);
+  container.appendChild(wrap);
+}
+
+$("#symbol-go-btn").addEventListener("click", () => {
+  const val = $("#symbol-input").value.trim();
+  if (!val) return;
+  renderAdvancedChart(val);
+});
+$("#symbol-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("#symbol-go-btn").click();
+});
+
+// ================= 持仓面板 =================
+const holdingsList = $("#holdings-list");
+const holdingsImageInput = $("#holdings-image-input");
+const holdingsImportStatus = $("#holdings-import-status");
+const holdingsPreview = $("#holdings-preview");
+const holdingsPreviewList = $("#holdings-preview-list");
+const holdingsManualForm = $("#holdings-manual-form");
+
+async function loadHoldings() {
+  const res = await fetch("/api/holdings", { headers: headers() });
+  const data = await res.json();
+  renderHoldingsList(data.holdings || []);
+}
+
+function renderHoldingsList(holdings) {
+  holdingsList.innerHTML = "";
+  if (!holdings.length) {
+    holdingsList.innerHTML = '<div class="holdings-empty">暂无持仓记录，试试上传一张持仓截图自动识别，或手动添加 📈</div>';
+    return;
+  }
+  holdings.forEach((h) => {
+    const card = document.createElement("div");
+    card.className = "holding-card";
+    card.innerHTML = `
+      <button class="h-delete" title="删除">✕</button>
+      <div class="h-symbol">${escapeHtml(h.symbol)}</div>
+      <div class="h-name">${escapeHtml(h.name || "")}</div>
+      <div class="h-row"><span>数量</span><span>${h.quantity ?? "-"}</span></div>
+      <div class="h-row"><span>成本价</span><span>${h.cost_price != null ? h.cost_price : "-"} ${escapeHtml(h.currency || "")}</span></div>
+      ${h.note ? `<div class="h-note">${escapeHtml(h.note)}</div>` : ""}
+    `;
+    card.querySelector(".h-delete").addEventListener("click", async () => {
+      await fetch("/api/holdings?id=" + h.id, { method: "DELETE", headers: headers() });
+      loadHoldings();
+    });
+    holdingsList.appendChild(card);
+  });
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+// ---------- 导入持仓截图 ----------
+holdingsImageInput.addEventListener("change", () => {
+  const file = holdingsImageInput.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    pendingHoldingsImageDataUrl = reader.result;
+    await importHoldingsFromImage(pendingHoldingsImageDataUrl);
+  };
+  reader.readAsDataURL(file);
+  holdingsImageInput.value = "";
+});
+
+async function importHoldingsFromImage(imageBase64) {
+  holdingsImportStatus.style.display = "block";
+  holdingsImportStatus.textContent = "🔍 正在识别持仓截图，请稍候...";
+  holdingsPreview.style.display = "none";
+  try {
+    const res = await fetch("/api/holdings-import", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ imageBase64 }),
+    });
+    const data = await res.json();
+    if (data.error) {
+      holdingsImportStatus.textContent = "⚠️ 识别失败：" + data.error;
+      return;
+    }
+    if (!data.items || !data.items.length) {
+      holdingsImportStatus.textContent = "🤔 没有从图片中识别到持仓信息，请换一张更清晰的截图试试。";
+      return;
+    }
+    holdingsImportStatus.textContent = `✅ 识别到 ${data.items.length} 条持仓，请在下方确认/编辑后保存。`;
+    renderHoldingsPreview(data.items);
+  } catch (err) {
+    holdingsImportStatus.textContent = "⚠️ 网络错误：" + err.message;
+  }
+}
+
+let currentPreviewItems = [];
+function renderHoldingsPreview(items) {
+  currentPreviewItems = items;
+  holdingsPreviewList.innerHTML = "";
+  items.forEach((it, idx) => {
+    const row = document.createElement("div");
+    row.className = "holdings-preview-item";
+    row.innerHTML = `
+      <input data-field="symbol" data-idx="${idx}" value="${escapeAttr(it.symbol)}" placeholder="代码" />
+      <input data-field="name" data-idx="${idx}" value="${escapeAttr(it.name)}" placeholder="名称" />
+      <input data-field="quantity" data-idx="${idx}" type="number" value="${it.quantity}" placeholder="数量" />
+      <input data-field="cost_price" data-idx="${idx}" type="number" value="${it.cost_price ?? ""}" placeholder="成本价" />
+      <input data-field="currency" data-idx="${idx}" value="${escapeAttr(it.currency)}" placeholder="货币" />
+    `;
+    holdingsPreviewList.appendChild(row);
+  });
+  holdingsPreviewList.querySelectorAll("input").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const idx = Number(inp.dataset.idx);
+      const field = inp.dataset.field;
+      currentPreviewItems[idx][field] = field === "quantity" || field === "cost_price" ? Number(inp.value) : inp.value;
+    });
+  });
+  holdingsPreview.style.display = "block";
+}
+
+function escapeAttr(str) {
+  return String(str ?? "").replace(/"/g, "&quot;");
+}
+
+$("#holdings-preview-save-btn").addEventListener("click", async () => {
+  const items = currentPreviewItems.filter((it) => it.symbol && it.symbol.trim());
+  if (!items.length) return alert("没有可保存的持仓");
+  await fetch("/api/holdings", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ items }),
+  });
+  holdingsPreview.style.display = "none";
+  holdingsImportStatus.style.display = "none";
+  loadHoldings();
+});
+$("#holdings-preview-cancel-btn").addEventListener("click", () => {
+  holdingsPreview.style.display = "none";
+  holdingsImportStatus.style.display = "none";
+});
+
+// ---------- 手动添加 ----------
+$("#holdings-manual-btn").addEventListener("click", () => {
+  holdingsManualForm.style.display = holdingsManualForm.style.display === "flex" ? "none" : "flex";
+});
+$("#manual-cancel-btn").addEventListener("click", () => {
+  holdingsManualForm.style.display = "none";
+});
+$("#manual-save-btn").addEventListener("click", async () => {
+  const symbol = $("#manual-symbol").value.trim();
+  if (!symbol) return alert("代码不能为空");
+  const body = {
+    symbol,
+    name: $("#manual-name").value.trim(),
+    quantity: Number($("#manual-quantity").value) || 0,
+    cost_price: $("#manual-cost").value ? Number($("#manual-cost").value) : null,
+    currency: $("#manual-currency").value.trim() || "CNY",
+  };
+  await fetch("/api/holdings", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify(body),
+  });
+  ["#manual-symbol", "#manual-name", "#manual-quantity", "#manual-cost", "#manual-currency"].forEach(
+    (sel) => ($(sel).value = "")
+  );
+  holdingsManualForm.style.display = "none";
+  loadHoldings();
+});
+
+// ---------- 清空持仓 ----------
+$("#holdings-clear-btn").addEventListener("click", async () => {
+  if (!confirm("确定要清空所有持仓记录吗？")) return;
+  await fetch("/api/holdings?all=1", { method: "DELETE", headers: headers() });
+  loadHoldings();
+});

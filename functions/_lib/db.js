@@ -10,6 +10,11 @@ export async function ensureTables(db) {
       `CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')))`
     )
     .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS holdings (id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT NOT NULL, name TEXT, quantity REAL NOT NULL DEFAULT 0, cost_price REAL, currency TEXT DEFAULT 'CNY', note TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`
+    )
+    .run();
 }
 
 export async function addMessage(db, conversationId, role, content, imageUrl = null) {
@@ -55,4 +60,39 @@ export async function getAllMemories(db) {
     .prepare(`SELECT key, value FROM memories ORDER BY updated_at DESC`)
     .all();
   return res.results || [];
+}
+
+// ---------- 持仓（Holdings） ----------
+export async function addHolding(db, holding) {
+  const {
+    symbol,
+    name = null,
+    quantity = 0,
+    cost_price = null,
+    currency = "CNY",
+    note = null,
+  } = holding;
+  await db
+    .prepare(
+      `INSERT INTO holdings (symbol, name, quantity, cost_price, currency, note) VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .bind(symbol, name, quantity, cost_price, currency, note)
+    .run();
+}
+
+export async function getHoldings(db) {
+  const res = await db
+    .prepare(
+      `SELECT id, symbol, name, quantity, cost_price, currency, note, created_at FROM holdings ORDER BY id DESC`
+    )
+    .all();
+  return res.results || [];
+}
+
+export async function deleteHolding(db, id) {
+  await db.prepare(`DELETE FROM holdings WHERE id = ?`).bind(id).run();
+}
+
+export async function clearHoldings(db) {
+  await db.prepare(`DELETE FROM holdings`).run();
 }
