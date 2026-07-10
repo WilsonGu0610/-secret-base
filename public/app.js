@@ -50,9 +50,11 @@ const tabPanels = {
   chat: $("#panel-chat"),
   market: $("#panel-market"),
   holdings: $("#panel-holdings"),
+  stockpicker: $("#panel-stockpicker"),
 };
 let marketInited = false;
 let holdingsInited = false;
+let stockpickerInited = false;
 
 tabButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -70,6 +72,10 @@ tabButtons.forEach((btn) => {
     if (btn.dataset.tab === "holdings" && !holdingsInited) {
       holdingsInited = true;
       loadHoldings();
+    }
+    if (btn.dataset.tab === "stockpicker" && !stockpickerInited) {
+      stockpickerInited = true;
+      loadLatestScan();
     }
   });
 });
@@ -550,3 +556,98 @@ $("#holdings-clear-btn").addEventListener("click", async () => {
   await fetch("/api/holdings?all=1", { method: "DELETE", headers: headers() });
   loadHoldings();
 });
+
+// ================= AI 选股专家面板 =================
+const stockScanBtn = $("#stock-scan-btn");
+const stockScanStatus = $("#stock-scan-status");
+const stockScanLog = $("#stock-scan-log");
+const stockPicksList = $("#stock-picks-list");
+
+async function loadLatestScan() {
+  try {
+    const res = await fetch("/api/stock-picks", { headers: headers() });
+    const data = await res.json();
+    if (data.scan) {
+      renderScan(data.scan);
+    } else {
+      stockPicksList.innerHTML = '<div class="stock-picks-empty">还没有扫描记录，点击上方"🚀 开始全市场扫描"，让 AI 帮你从美股全市场里挑几支值得研究的股票。</div>';
+    }
+  } catch (err) {
+    stockPicksList.innerHTML = `<div class="stock-picks-empty">加载失败：${escapeHtml(err.message)}</div>`;
+  }
+}
+
+stockScanBtn.addEventListener("click", async () => {
+  stockScanBtn.disabled = true;
+  stockScanBtn.textContent = "🤖 AI 正在扫描全市场，请稍候（可能需要 1-3 分钟）...";
+  stockScanStatus.style.display = "block";
+  stockScanStatus.textContent = "📡 正在拉取全市场候选股票并启动 AI 深度研究，请不要关闭页面...";
+  stockScanLog.style.display = "none";
+  stockPicksList.innerHTML = "";
+
+  try {
+    const res = await fetch("/api/stock-scan", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({}),
+    });
+    const data = await res.json();
+    if (data.error) {
+      stockScanStatus.textContent = "⚠️ 扫描失败：" + data.error;
+      return;
+    }
+    stockScanStatus.textContent = "✅ 扫描完成！";
+    renderScan(data.scan);
+  } catch (err) {
+    stockScanStatus.textContent = "⚠️ 网络错误：" + err.message;
+  } finally {
+    stockScanBtn.disabled = false;
+    stockScanBtn.textContent = "🚀 开始全市场扫描";
+  }
+});
+
+function renderScan(scan) {
+  if (scan.log) {
+    stockScanLog.style.display = "block";
+    stockScanLog.textContent = scan.log;
+  }
+  stockScanStatus.style.display = "block";
+  const time = scan.finished_at || scan.created_at || "";
+  stockScanStatus.textContent = `📅 最近一次扫描：${time}（状态：${translateStatus(scan.status)}，候选股数量：${scan.candidate_count ?? "-"}）`;
+
+  const picks = scan.picks || [];
+  stockPicksList.innerHTML = "";
+  if (!picks.length) {
+    stockPicksList.innerHTML = '<div class="stock-picks-empty">本次扫描没有生成精选结果。</div>';
+    return;
+  }
+
+  const ranked = picks.filter((p) => p.rank !== null && p.rank !== undefined).sort((a, b) => a.rank - b.rank);
+  const others = picks.filter((p) => p.rank === null || p.rank === undefined);
+
+  [...ranked, ...others].forEach((p) => {
+    const card = document.createElement("div");
+    card.className = "stock-pick-card verdict-" + (p.verdict || "hold");
+    card.innerHTML = `
+      <div class="pick-header">
+        ${p.rank ? `<span class="pick-rank">#${p.rank}</span>` : ""}
+        <span class="pick-symbol">${escapeHtml(p.symbol)}</span>
+        <span class="pick-name">${escapeHtml(p.name || "")}</span>
+        <span class="pick-verdict verdict-tag-${p.verdict || "hold"}">${translateVerdict(p.verdict)}</span>
+        <span class="pick-score">评分 ${p.score ?? "-"}/10</span>
+      </div>
+      ${p.final_reasoning ? `<div class="pick-final-reasoning">🏆 ${escapeHtml(p.final_reasoning)}</div>` : ""}
+      <div class="pick-reasoning"><strong>分析理由：</strong>${escapeHtml(p.reasoning || "")}</div>
+      ${p.catalysts ? `<div class="pick-catalysts"><strong>潜在催化剂：</strong>${escapeHtml(p.catalysts)}</div>` : ""}
+      ${p.risks ? `<div class="pick-risks"><strong>风险提示：</strong>${escapeHtml(p.risks)}</div>` : ""}
+    `;
+    stockPicksList.appendChild(card);
+  });
+}
+
+function translateStatus(status) {
+  return { running: "进行中", done: "已完成", error: "出错" }[status] || status;
+}
+function translateVerdict(verdict) {
+  return { buy: "建议买入", hold: "观望", avoid: "回避" }[verdict] || verdict || "-";
+}

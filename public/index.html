@@ -31,6 +31,7 @@
         <button class="tab-btn active" data-tab="chat">💬 聊天</button>
         <button class="tab-btn" data-tab="market">📈 行情</button>
         <button class="tab-btn" data-tab="holdings">💼 持仓</button>
+        <button class="tab-btn" data-tab="stockpicker">💡 选股专家</button>
       </nav>
       <div class="actions">
         <button id="memory-btn" title="查看/添加长期记忆">🧠 记忆</button>
@@ -107,6 +108,21 @@
       </div>
 
       <div id="holdings-list" class="holdings-list"></div>
+    </section>
+
+    <!-- AI 选股专家面板 -->
+    <section class="tab-panel" id="panel-stockpicker">
+      <div class="stockpicker-toolbar">
+        <button id="stock-scan-btn">🚀 开始全市场扫描</button>
+        <span class="stockpicker-hint">
+          ⚠️ 免责声明：本功能由 AI 自主搜索网页信息并结合公开行情/基本面数据做出分析，
+          可能存在数据延迟、误差或幻觉，<strong>不构成任何投资建议</strong>，请独立判断并自行承担投资风险。
+          每次扫描会先从 Yahoo Finance 免费榜单粗筛候选股，再对少量候选做 AI 深度研究，可能需要 1-3 分钟。
+        </span>
+      </div>
+      <div id="stock-scan-status" class="stockpicker-status" style="display:none;"></div>
+      <div id="stock-scan-log" class="stockpicker-log" style="display:none;"></div>
+      <div id="stock-picks-list" class="stock-picks-list"></div>
     </section>
   </div>
 

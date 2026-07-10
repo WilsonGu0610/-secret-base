@@ -20,6 +20,16 @@ export async function ensureTables(db) {
       `CREATE TABLE IF NOT EXISTS watchlist (id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT NOT NULL UNIQUE, name TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`
     )
     .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS stock_scans (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL DEFAULT 'running', candidate_count INTEGER DEFAULT 0, log TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')), finished_at TEXT)`
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS stock_picks (id INTEGER PRIMARY KEY AUTOINCREMENT, scan_id INTEGER NOT NULL, symbol TEXT NOT NULL, name TEXT, rank INTEGER, verdict TEXT, score REAL, price REAL, reasoning TEXT, risks TEXT, catalysts TEXT, final_reasoning TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))`
+    )
+    .run();
 }
 
 export async function addMessage(db, conversationId, role, content, imageUrl = null) {
@@ -122,4 +132,72 @@ export async function getWatchlist(db) {
 
 export async function deleteWatchlistItem(db, id) {
   await db.prepare(`DELETE FROM watchlist WHERE id = ?`).bind(id).run();
+}
+
+// ---------- AI 选股扫描（Stock Scans / Picks） ----------
+export async function createScan(db) {
+  const res = await db
+    .prepare(`INSERT INTO stock_scans (status) VALUES ('running')`)
+    .run();
+  return res.meta.last_row_id;
+}
+
+export async function updateScanStatus(db, scanId, status, candidateCount = null, log = null) {
+  await db
+    .prepare(
+      `UPDATE stock_scans SET status = ?, candidate_count = COALESCE(?, candidate_count), log = COALESCE(?, log), finished_at = CASE WHEN ? IN ('done','error') THEN datetime('now') ELSE finished_at END WHERE id = ?`
+    )
+    .bind(status, candidateCount, log, status, scanId)
+    .run();
+}
+
+export async function addStockPick(db, scanId, pick) {
+  const {
+    symbol,
+    name = null,
+    rank = null,
+    verdict = null,
+    score = null,
+    price = null,
+    reasoning = null,
+    risks = null,
+    catalysts = null,
+    finalReasoning = null,
+  } = pick;
+  await db
+    .prepare(
+      `INSERT INTO stock_picks (scan_id, symbol, name, rank, verdict, score, price, reasoning, risks, catalysts, final_reasoning) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(scanId, symbol, name, rank, verdict, score, price, reasoning, risks, catalysts, finalReasoning)
+    .run();
+}
+
+export async function getLatestScan(db) {
+  const scan = await db
+    .prepare(`SELECT * FROM stock_scans ORDER BY id DESC LIMIT 1`)
+    .first();
+  if (!scan) return null;
+  const picks = await db
+    .prepare(`SELECT * FROM stock_picks WHERE scan_id = ? ORDER BY rank ASC, score DESC`)
+    .bind(scan.id)
+    .all();
+  return { ...scan, picks: picks.results || [] };
+}
+
+export async function getScanById(db, scanId) {
+  const scan = await db.prepare(`SELECT * FROM stock_scans WHERE id = ?`).bind(scanId).first();
+  if (!scan) return null;
+  const picks = await db
+    .prepare(`SELECT * FROM stock_picks WHERE scan_id = ? ORDER BY rank ASC, score DESC`)
+    .bind(scanId)
+    .all();
+  return { ...scan, picks: picks.results || [] };
+}
+
+export async function getScanHistory(db, limit = 10) {
+  const res = await db
+    .prepare(`SELECT id, status, candidate_count, created_at, finished_at FROM stock_scans ORDER BY id DESC LIMIT ?`)
+    .bind(limit)
+    .all();
+  return res.results || [];
 }
